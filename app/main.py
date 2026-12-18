@@ -18,6 +18,7 @@ from app.seed import seed_database_if_empty
 def init_db_and_seed() -> None:
     Base.metadata.create_all(bind=engine)
     # Safe lightweight migration for existing SQLite DBs
+    import re
     with engine.begin() as conn:
         for tbl, col, ddl in [
             ("receptions", "status", "ALTER TABLE receptions ADD COLUMN status VARCHAR(20) NOT NULL DEFAULT 'CONFIRMED'"),
@@ -29,6 +30,14 @@ def init_db_and_seed() -> None:
             cols = [r[1] for r in conn.exec_driver_sql(f"PRAGMA table_info({tbl})").fetchall()]
             if cols and col not in cols:
                 conn.exec_driver_sql(ddl)
+        # Ensure negative stock CHECK constraints are removed if present from older DBs
+        for tbl in ("products", "kardex_movements"):
+            row = conn.exec_driver_sql("SELECT sql FROM sqlite_master WHERE type='table' AND name=?", (tbl,)).fetchone()
+            if row and row[0] and "nonneg" in row[0]:
+                new_sql = re.sub(r",\s*CONSTRAINT\s+ck_(product_stock|kardex_stock)_nonneg\s+CHECK\s*\([^)]+\)", "", row[0])
+                conn.exec_driver_sql("PRAGMA writable_schema=ON")
+                conn.exec_driver_sql("UPDATE sqlite_master SET sql=? WHERE type='table' AND name=?", (new_sql, tbl))
+                conn.exec_driver_sql("PRAGMA writable_schema=OFF")
     with SessionLocal() as db:
         from app.models import Branch
         from sqlalchemy import select
