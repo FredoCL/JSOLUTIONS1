@@ -1,5 +1,5 @@
 import { api, showToast } from "./api.js";
-import { esc, fmtDate, money, num } from "./format.js";
+import { docHeaderHtml, esc, fmtDate, money, num } from "./format.js";
 
 export async function renderExpiry(container, ctx) {
   const canChangeBranch = ["ADMIN", "PURCHASING_MANAGER"].includes(ctx?.user?.role_code);
@@ -22,9 +22,107 @@ export async function renderExpiry(container, ctx) {
     draw();
   }
 
+  function buildDashboardHtml() {
+    const proximoRows = rows.filter((r) => r.status === "PROXIMO");
+    const mermaRows = rows.filter((r) => r.status === "MERMA");
+
+    const proxCost = proximoRows.reduce((a, r) => a + Number(r.total_amount || 0), 0);
+    const proxQty = proximoRows.reduce((a, r) => a + Number(r.qty || 0), 0);
+    const mermaCost = mermaRows.reduce((a, r) => a + Number(r.total_amount || 0), 0);
+    const mermaQty = mermaRows.reduce((a, r) => a + Number(r.qty || 0), 0);
+    const totalCost = proxCost + mermaCost;
+
+    const urgentRows = [...proximoRows]
+      .filter((r) => r.days_remaining !== null && r.days_remaining !== undefined)
+      .sort((a, b) => a.days_remaining - b.days_remaining)
+      .slice(0, 8);
+    const maxUrgentCost = Math.max(1, ...urgentRows.map((r) => Number(r.total_amount || 0)));
+
+    const proxPct = totalCost > 0 ? (proxCost / totalCost) * 100 : 50;
+    const mermaPct = totalCost > 0 ? (mermaCost / totalCost) * 100 : 50;
+
+    return `
+      <div class="card">
+        <div class="card-header">
+          <h3 class="card-title">Panel Gráfico — Próximos a Caducar, Mermas y Costos</h3>
+        </div>
+        <div class="grid-4" style="margin-bottom:14px;">
+          <div class="kpi-card">
+            <div class="kpi-label">Costo Próximos a Caducar</div>
+            <div class="kpi-value" style="color:var(--warning)">${money(proxCost)}</div>
+            <div class="kpi-sub">${num(proxQty)} pieza(s) en ${proximoRows.length} registro(s)</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Costo en Merma</div>
+            <div class="kpi-value" style="color:var(--danger)">${money(mermaCost)}</div>
+            <div class="kpi-sub">${num(mermaQty)} pieza(s) en ${mermaRows.length} registro(s)</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Impacto Económico Total</div>
+            <div class="kpi-value">${money(totalCost)}</div>
+            <div class="kpi-sub">${rows.length} registro(s) totales</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Críticos (≤ 15 días)</div>
+            <div class="kpi-value" style="color:var(--danger)">${proximoRows.filter((r) => (r.days_remaining ?? 999) <= 15).length}</div>
+            <div class="kpi-sub">Requieren atención inmediata</div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="breakdown-box">
+            <div style="font-weight:700; margin-bottom:10px;">Próximos a Caducar Más Cercanos</div>
+            ${
+              urgentRows.length
+                ? urgentRows
+                    .map((r) => {
+                      const d = Number(r.days_remaining ?? 0);
+                      const color = d <= 15 ? "var(--danger)" : d <= 30 ? "var(--warning)" : "var(--primary)";
+                      const barW = Math.max(8, Math.round((Number(r.total_amount || 0) / maxUrgentCost) * 100));
+                      return `
+                <div style="margin-bottom:8px;">
+                  <div class="flex-gap" style="justify-content:space-between; font-size:12px; margin-bottom:2px;">
+                    <span><strong class="mono">${esc(r.sku_primary)}</strong> · ${esc(r.description)}</span>
+                    <span><strong style="color:${color};">${d} días</strong> · ${money(r.total_amount)}</span>
+                  </div>
+                  <div style="background:var(--border); border-radius:6px; height:8px; overflow:hidden;">
+                    <div style="width:${barW}%; background:${color}; height:100%;"></div>
+                  </div>
+                </div>`;
+                    })
+                    .join("")
+                : `<div class="muted" style="font-size:12.5px;">Sin artículos próximos a caducar registrados.</div>`
+            }
+          </div>
+
+          <div class="breakdown-box">
+            <div style="font-weight:700; margin-bottom:10px;">Comparativa de Costos (Próximos vs Merma)</div>
+            <div style="display:flex; height:22px; border-radius:8px; overflow:hidden; margin-bottom:12px; background:var(--border);">
+              <div style="width:${proxPct.toFixed(1)}%; background:var(--warning);" title="Próximos: ${money(proxCost)}"></div>
+              <div style="width:${mermaPct.toFixed(1)}%; background:var(--danger);" title="Merma: ${money(mermaCost)}"></div>
+            </div>
+            <div class="breakdown-line">
+              <span><span class="badge badge-amber">PROXIMO</span> ${proxPct.toFixed(1)}%</span>
+              <strong>${money(proxCost)}</strong>
+            </div>
+            <div class="breakdown-line">
+              <span><span class="badge badge-red">MERMA</span> ${mermaPct.toFixed(1)}%</span>
+              <strong>${money(mermaCost)}</strong>
+            </div>
+            <div class="breakdown-line total">
+              <span>Costo Total (Próximos + Merma)</span>
+              <span>${money(totalCost)}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
   function draw() {
     container.innerHTML = `
-      <div class="card">
+      ${docHeaderHtml("REPORTE DE PRÓXIMOS A CADUCAR Y MERMAS", "", true)}
+      <div class="card no-print">
         <div class="card-header">
           <div>
             <h3 class="card-title">Registro de Próximos a Caducar (60 días) y Mermas</h3>
@@ -87,10 +185,12 @@ export async function renderExpiry(container, ctx) {
         </div>
       </div>
 
+      ${buildDashboardHtml()}
+
       <div class="card">
         <div class="card-header">
           <h3 class="card-title">Historial de Próximos a Caducar y Mermas</h3>
-          <div class="flex-gap">
+          <div class="flex-gap no-print">
             <select class="input" id="exp-f-branch" style="width:165px;">
               <option value="">Todas las sucursales</option>
               ${branches.map((b) => `<option value="${b.id}">${esc(b.code)} — ${esc(b.name)}</option>`).join("")}
@@ -102,6 +202,7 @@ export async function renderExpiry(container, ctx) {
             </select>
             <input class="input" id="exp-f-q" placeholder="Buscar SKU, folio, usuario..." style="width:190px;" />
             <button class="btn btn-secondary btn-sm" id="exp-f-btn">Filtrar</button>
+            <button class="btn btn-secondary btn-sm" onclick="window.print()">PDF / Imprimir</button>
             <button class="btn btn-success btn-sm" id="exp-excel-btn">Exportar Excel (CSV)</button>
           </div>
         </div>

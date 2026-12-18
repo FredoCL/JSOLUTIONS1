@@ -1,5 +1,5 @@
 import { api, showToast } from "./api.js";
-import { esc, fmtDate, iepsLabel, money, num, poStatusBadge, previewPurchaseTax } from "./format.js";
+import { docHeaderHtml, esc, fmtDate, iepsLabel, money, num, poStatusBadge, previewPurchaseTax } from "./format.js";
 import { openModal } from "./modal.js";
 
 export async function renderPurchases(container, ctx) {
@@ -232,6 +232,7 @@ export async function renderPurchases(container, ctx) {
     openModal(
       `Detalle del Pedido ${esc(po.order_number)}`,
       `
+      ${docHeaderHtml("ORDEN DE COMPRA / PEDIDO", po.order_number)}
       <div class="flex-gap" style="justify-content:space-between; margin-bottom:10px;">
         <div>
           <div><strong>Proveedor:</strong> ${esc(po.supplier_name)}</div>
@@ -324,6 +325,7 @@ export async function renderPurchases(container, ctx) {
   function showEntryDetailModal(rec) {
     const renderTicket = (copyLabel) => `
       <div style="border:1px solid var(--border); border-radius:8px; padding:12px; margin-bottom:14px;">
+        ${docHeaderHtml("TICKET DE RECEPCIÓN Y ENTRADA", `${rec.entry_folio} · ${copyLabel}`)}
         <div class="flex-gap" style="justify-content:space-between; margin-bottom:8px; border-bottom:1px solid var(--border); padding-bottom:6px;">
           <strong>Ticket de Recepción — ${esc(rec.entry_folio)} / ${esc(rec.reception_folio)}</strong>
           <span class="badge badge-blue">${esc(copyLabel)}</span>
@@ -487,9 +489,10 @@ export async function renderPurchases(container, ctx) {
     if (activeTab === "pedidos") {
       body.innerHTML = `
         <div class="card">
+          ${docHeaderHtml("REPORTE DE PEDIDOS PENDIENTES", "", true)}
           <div class="card-header">
             <h3 class="card-title">Pedidos a Proveedores</h3>
-            <div class="flex-gap">
+            <div class="flex-gap no-print">
               <select class="input" id="po-f-status" style="width:190px;">
                 <option value="">Todos los estatus</option>
                 <option value="OPEN">Abierto</option>
@@ -883,7 +886,8 @@ export async function renderPurchases(container, ctx) {
           openModal(
             `Preliminar de Recepción — ${esc(rec.order_number)}`,
             `
-            <div class="alert alert-info">Documento preliminar para revisión y firma del proveedor. <strong>Solo vista previa: aún no se guarda ni afecta inventario.</strong></div>
+            ${docHeaderHtml("PRELIMINAR DE RECEPCIÓN", rec.order_number)}
+            <div class="alert alert-info no-print">Documento preliminar para revisión y firma del proveedor. <strong>Solo vista previa: aún no se guarda ni afecta inventario.</strong></div>
             <div class="grid-2" style="margin-bottom:12px;">
               <div>
                 <div><strong>Pedido origen:</strong> <span class="mono">${esc(rec.order_number)}</span></div>
@@ -971,9 +975,10 @@ export async function renderPurchases(container, ctx) {
     } else {
       body.innerHTML = `
         <div class="card">
+          ${docHeaderHtml("CONSULTA Y AUDITORÍA DE ENTRADAS", "", true)}
           <div class="card-header">
             <h3 class="card-title">Consulta y Auditoría de Entradas</h3>
-            <div class="flex-gap">
+            <div class="flex-gap no-print">
               <input class="input" id="ent-f-po" placeholder="Núm. Pedido..." style="width:140px;" />
               <input class="input" id="ent-f-fac" placeholder="Núm. Factura..." style="width:140px;" />
               <input class="input" id="ent-f-prod" placeholder="Artículo o SKU..." style="width:160px;" />

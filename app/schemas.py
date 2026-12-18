@@ -52,6 +52,7 @@ class FiscalSettingsUpdateRequest(BaseModel):
     company_name: str = Field(min_length=2, max_length=150)
     rfc: str = Field(min_length=10, max_length=20)
     fiscal_address: str = ""
+    contact_info: str = ""
     default_iva_rate: Decimal = Field(ge=0, le=1)
     currency_code: str = Field(default="MXN", min_length=3, max_length=10)
     allow_negative_stock: bool = False

@@ -172,6 +172,9 @@ async function renderShell() {
     return;
   }
   try {
+    if (!window.__FISCAL__) {
+      window.__FISCAL__ = await api("/api/admin/fiscal-settings").catch(() => ({}));
+    }
     await activeRouteObj.render(viewContainer, { user: currentUser, hasPerm });
   } catch (err) {
     viewContainer.innerHTML = `<div class="alert alert-warn">Error cargando vista: ${esc(err.message)}</div>`;

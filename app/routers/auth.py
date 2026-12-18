@@ -223,6 +223,7 @@ def get_fiscal_settings(
         "company_name": fs.company_name,
         "rfc": fs.rfc,
         "fiscal_address": fs.fiscal_address,
+        "contact_info": getattr(fs, "contact_info", "") or "",
         "default_iva_rate": float(fs.default_iva_rate),
         "currency_code": fs.currency_code,
         "allow_negative_stock": fs.allow_negative_stock,
@@ -244,6 +245,7 @@ def update_fiscal_settings(
         fs.company_name = payload.company_name.strip()
         fs.rfc = payload.rfc.strip().upper()
         fs.fiscal_address = payload.fiscal_address.strip()
+        fs.contact_info = payload.contact_info.strip()
         fs.default_iva_rate = payload.default_iva_rate
         fs.currency_code = payload.currency_code.strip().upper()
         fs.allow_negative_stock = payload.allow_negative_stock
@@ -255,6 +257,7 @@ def update_fiscal_settings(
         "company_name": fs.company_name,
         "rfc": fs.rfc,
         "fiscal_address": fs.fiscal_address,
+        "contact_info": getattr(fs, "contact_info", "") or "",
         "default_iva_rate": float(fs.default_iva_rate),
         "currency_code": fs.currency_code,
         "allow_negative_stock": fs.allow_negative_stock,

@@ -75,6 +75,7 @@ class FiscalSettings(Base):
     company_name: Mapped[str] = mapped_column(String(150), nullable=False)
     rfc: Mapped[str] = mapped_column(String(20), nullable=False)
     fiscal_address: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    contact_info: Mapped[str] = mapped_column(String(150), nullable=False, default="")
     default_iva_rate: Mapped[Decimal] = mapped_column(Numeric(6, 4), nullable=False, default=Decimal("0.1600"))
     currency_code: Mapped[str] = mapped_column(String(10), nullable=False, default="MXN")
     allow_negative_stock: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
@@ -143,7 +144,13 @@ class ProductCode(Base):
     __tablename__ = "product_codes"
     __table_args__ = (
         CheckConstraint("code_type IN ('INTERNAL', 'BARCODE', 'SUPPLIER')", name="ck_product_code_type"),
-        Index("uq_active_product_code", "code", unique=True, sqlite_where=text("is_active = 1")),
+        Index(
+            "uq_active_product_code",
+            "code",
+            unique=True,
+            sqlite_where=text("is_active = 1"),
+            postgresql_where=text("is_active = TRUE"),
+        ),
         Index("idx_product_codes_lookup", "product_id", "code_type", "is_active"),
     )
 

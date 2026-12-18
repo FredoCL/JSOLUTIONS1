@@ -1,5 +1,5 @@
 import { api, showToast } from "./api.js";
-import { esc, fmtDate, iepsLabel, money, num, previewSaleFromPvp } from "./format.js";
+import { docHeaderHtml, esc, fmtDate, iepsLabel, money, num, previewSaleFromPvp } from "./format.js";
 import { openModal } from "./modal.js";
 
 export async function renderPOS(container, ctx) {
@@ -94,6 +94,7 @@ export async function renderPOS(container, ctx) {
     openModal(
       `Ticket / Cuenta ${esc(sale.sale_folio)}`,
       `
+      ${docHeaderHtml("TICKET DE VENTA", sale.sale_folio)}
       <div class="flex-gap" style="justify-content:space-between; margin-bottom:10px;">
         <div>
           <div><strong>Folio:</strong> <span class="mono">${esc(sale.sale_folio)}</span></div>
@@ -139,6 +140,9 @@ export async function renderPOS(container, ctx) {
           <div class="breakdown-line"><span>IVA separado:</span><span>${money(sale.iva_total)}</span></div>
           <div class="breakdown-line total"><span>TOTAL CUENTA:</span><span>${money(sale.grand_total)}</span></div>
         </div>
+      </div>
+      <div class="flex-gap no-print" style="justify-content:flex-end; margin-top:12px;">
+        <button class="btn btn-primary" onclick="window.print()">PDF / Imprimir Ticket</button>
       </div>
       `
     );

@@ -622,8 +622,57 @@ tr:hover td {
 }
 
 
+/* Corporate Document Header for Tickets & PDFs */
+.doc-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  border-bottom: 2px solid var(--text);
+  padding-bottom: 10px;
+  margin-bottom: 12px;
+}
+.doc-header-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.doc-header-logo {
+  height: 48px;
+  max-width: 110px;
+  object-fit: contain;
+}
+.doc-header-brand {
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: var(--text);
+}
+.doc-header-meta {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  line-height: 1.35;
+}
+.doc-header-right {
+  text-align: right;
+  font-size: 12px;
+}
+.print-only {
+  display: none;
+}
+
 /* Clean Full-Page Print / PDF Styles */
 @media print {
+  .print-only {
+    display: flex !important;
+  }
+  .doc-header-logo {
+    height: 44px !important;
+  }
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
   body {
     background: #ffffff !important;
     margin: 0 !important;
@@ -633,6 +682,7 @@ tr:hover td {
   .topbar,
   .tabs,
   .btn,
+  .no-print,
   #modal-close-btn,
   #toast-root {
     display: none !important;
@@ -642,6 +692,17 @@ tr:hover td {
   }
   .content {
     padding: 0 !important;
+  }
+  .card {
+    box-shadow: none !important;
+  }
+  .grid-4 {
+    grid-template-columns: repeat(4, 1fr) !important;
+    gap: 8px !important;
+  }
+  .grid-2 {
+    grid-template-columns: repeat(2, 1fr) !important;
+    gap: 10px !important;
   }
   body:has(#modal-root:not(:empty)) #app {
     display: none !important;
@@ -667,9 +728,9 @@ tr:hover td {
   }
   table {
     width: 100% !important;
-    font-size: 11px !important;
+    font-size: 9.5px !important;
   }
   th, td {
-    padding: 4px 6px !important;
+    padding: 3px 4px !important;
   }
 }

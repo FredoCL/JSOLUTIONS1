@@ -106,3 +106,28 @@ export function previewSaleFromPvp(qty, unitPvp, ivaRate, iepsType, iepsValue) {
   const iva = Math.round((total - subtotal - ieps) * 100) / 100;
   return { subtotal, ieps, iva, total };
 }
+
+export function docHeaderHtml(docTitle = "", subtitle = "", printOnly = false) {
+  const fs = window.__FISCAL__ || {};
+  const company = fs.company_name ? `${esc(fs.company_name)}${fs.rfc ? ` · RFC: ${esc(fs.rfc)}` : ""}` : "";
+  const addr = fs.fiscal_address ? esc(fs.fiscal_address) : "";
+  const contact = fs.contact_info ? `Contacto: ${esc(fs.contact_info)}` : "";
+  return `
+    <div class="doc-header${printOnly ? " print-only" : ""}">
+      <div class="doc-header-left">
+        <img src="./assets/logo.png" alt="J SOLUTIONS" class="doc-header-logo" />
+        <div>
+          <div class="doc-header-brand">J SOLUTIONS</div>
+          ${company ? `<div class="doc-header-meta"><strong>${company}</strong></div>` : ""}
+          ${addr ? `<div class="doc-header-meta">${addr}</div>` : ""}
+          ${contact ? `<div class="doc-header-meta">${contact}</div>` : ""}
+        </div>
+      </div>
+      <div class="doc-header-right">
+        ${docTitle ? `<div style="font-weight:700; font-size:13px;">${esc(docTitle)}</div>` : ""}
+        ${subtitle ? `<div class="mono" style="font-weight:600;">${esc(subtitle)}</div>` : ""}
+        <div class="muted" style="font-size:11px;">Emisión: ${fmtDate(new Date().toISOString())}</div>
+      </div>
+    </div>
+  `;
+}

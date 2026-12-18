@@ -61,6 +61,7 @@ export async function renderAdmin(container, ctx) {
             <div class="field"><label>RFC</label><input class="input" id="f-rfc" value="${esc(fiscal.rfc)}" /></div>
           </div>
           <div class="field" style="margin-bottom:10px;"><label>Domicilio Fiscal</label><input class="input" id="f-addr" value="${esc(fiscal.fiscal_address)}" /></div>
+          <div class="field" style="margin-bottom:10px;"><label>Contacto (Teléfono / Correo)</label><input class="input" id="f-contact" value="${esc(fiscal.contact_info || "")}" placeholder="Ej. Tel: 55-0000-0000 · contacto@jsolutions.mx" /></div>
           <div class="form-row">
             <div class="field">
               <label>IVA Predeterminado</label>
@@ -396,17 +397,19 @@ export async function renderAdmin(container, ctx) {
     });
     document.getElementById("save-fiscal-btn").onclick = async () => {
       try {
-        await api("/api/admin/fiscal-settings", {
+        const updatedFiscal = await api("/api/admin/fiscal-settings", {
           method: "PUT",
           body: {
             company_name: document.getElementById("f-comp").value.trim(),
             rfc: document.getElementById("f-rfc").value.trim(),
             fiscal_address: document.getElementById("f-addr").value.trim(),
+            contact_info: document.getElementById("f-contact").value.trim(),
             default_iva_rate: Number(document.getElementById("f-iva").value),
             currency_code: "MXN",
             allow_negative_stock: document.getElementById("f-neg").value === "true",
           },
         });
+        window.__FISCAL__ = updatedFiscal;
         showToast("Parámetros fiscales actualizados", "success");
       } catch (err) {
         showToast(err.message, "error");

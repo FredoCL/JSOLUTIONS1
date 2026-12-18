@@ -1,5 +1,5 @@
 import { api, showToast } from "./api.js";
-import { esc, fmtDate, money, num } from "./format.js";
+import { docHeaderHtml, esc, fmtDate, money, num } from "./format.js";
 import { openModal } from "./modal.js";
 
 export async function renderSalesReport(container) {
@@ -43,6 +43,7 @@ export async function renderSalesReport(container) {
     openModal(
       `Ticket de Corte de Caja — Turno #${sh.id}`,
       `
+      ${docHeaderHtml("TICKET DE CORTE DE CAJA", `Turno #${sh.id}`)}
       <div class="grid-2" style="margin-bottom:12px; font-size:13px;">
         <div>
           <div><strong>Cajero (Entrega):</strong> ${esc(sh.cashier_name)}</div>
@@ -85,6 +86,7 @@ export async function renderSalesReport(container) {
     openModal(
       `Detalle de Venta — ${esc(sale.sale_folio)}`,
       `
+      ${docHeaderHtml("TICKET / DETALLE DE VENTA", sale.sale_folio)}
       <div class="grid-2" style="margin-bottom:12px;">
         <div>
           <div><strong>Folio:</strong> <span class="mono">${esc(sale.sale_folio)}</span></div>
@@ -145,6 +147,9 @@ export async function renderSalesReport(container) {
           <div class="breakdown-line"><span>IVA:</span><span>${money(sale.iva_total)}</span></div>
           <div class="breakdown-line total"><span>TOTAL VENTA:</span><span>${money(sale.grand_total)}</span></div>
         </div>
+      </div>
+      <div class="flex-gap no-print" style="justify-content:flex-end; margin-top:12px;">
+        <button class="btn btn-primary" onclick="window.print()">PDF / Imprimir</button>
       </div>
       `
     );
@@ -566,6 +571,7 @@ export async function renderSalesReport(container) {
         openModal(
           "Concentrado de Cortes Liquidados de Todas las Cajas",
           `
+          ${docHeaderHtml("CONCENTRADO DE CORTES DE CAJA", `Fecha: ${selDate}`)}
           <div class="flex-gap" style="justify-content:space-between; margin-bottom:10px; font-size:12.5px;">
             <div><strong>Fecha de Impresión:</strong> ${fmtDate(new Date().toISOString())}</div>
             <div><strong>Turnos incluidos:</strong> ${closed.length}</div>
