@@ -92,7 +92,8 @@ async function renderShell() {
   const activeRouteObj = visibleRoutes.find((r) => r.id === currentRoute) || visibleRoutes[0];
 
   appEl.innerHTML = `
-    <div class="layout">
+    <div class="layout" id="app-layout">
+      <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
       <aside class="sidebar">
         <div class="brand" style="display:flex; justify-content:center; padding:8px;">
           <img src="./assets/logo.png" alt="J Solutions" style="max-width:100%; max-height:68px; object-fit:contain;" />
@@ -117,7 +118,10 @@ async function renderShell() {
       </aside>
       <div class="main-area">
         <header class="topbar">
-          <h2>${esc(activeRouteObj.label)}</h2>
+          <div class="flex-gap">
+            <button class="btn btn-secondary btn-sm" id="sidebar-toggle-btn" title="Mostrar / Ocultar menú">☰</button>
+            <h2>${esc(activeRouteObj.label)}</h2>
+          </div>
           <div class="flex-gap">
             <span class="badge badge-green">Sincronización ERP en tiempo real</span>
             <span class="badge badge-slate mono">@${esc(currentUser.username)}</span>
@@ -127,6 +131,17 @@ async function renderShell() {
       </div>
     </div>
   `;
+
+  const layoutEl = document.getElementById("app-layout");
+  const toggleSidebar = () => {
+    if (window.innerWidth <= 900) {
+      layoutEl.classList.toggle("sidebar-open");
+    } else {
+      layoutEl.classList.toggle("sidebar-collapsed");
+    }
+  };
+  document.getElementById("sidebar-toggle-btn").onclick = toggleSidebar;
+  document.getElementById("sidebar-backdrop").onclick = () => layoutEl.classList.remove("sidebar-open");
 
   appEl.querySelectorAll(".nav-item").forEach((btn) => {
     btn.onclick = async () => {
