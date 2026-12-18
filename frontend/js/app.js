@@ -46,36 +46,14 @@ function renderLogin() {
         <form id="login-form">
           <div class="field" style="margin-bottom:10px;">
             <label>Usuario</label>
-            <input class="input" id="login-user" value="admin" required />
+            <input class="input" id="login-user" placeholder="Ingresa tu usuario" required />
           </div>
           <div class="field" style="margin-bottom:14px;">
             <label>Contraseña</label>
-            <input class="input" id="login-pass" type="password" value="admin123" required />
+            <input class="input" id="login-pass" type="password" placeholder="Ingresa tu contraseña" required />
           </div>
           <button class="btn btn-primary" type="submit" style="width:100%; padding:10px;">Ingresar al Sistema</button>
         </form>
-
-        <div style="margin-top:18px; border-top:1px solid var(--border); padding-top:14px;">
-          <div style="font-size:12px; font-weight:700; color:var(--text-muted); text-transform:uppercase;">Acceso Rápido por Rol (Datos Semilla)</div>
-          <div class="demo-grid">
-            <button class="demo-btn" data-u="admin" data-p="admin123">
-              <strong>Administrador</strong>
-              <span>admin / admin123 · Acceso total</span>
-            </button>
-            <button class="demo-btn" data-u="compras" data-p="compras123">
-              <strong>Gerente de Compras</strong>
-              <span>compras / compras123 · Catálogo, IVA/IEPS, Pedidos</span>
-            </button>
-            <button class="demo-btn" data-u="caja1" data-p="caja123">
-              <strong>Cajero / POS</strong>
-              <span>caja1 / caja123 · Ventas y Devoluciones</span>
-            </button>
-            <button class="demo-btn" data-u="almacen" data-p="almacen123">
-              <strong>Almacén / Recepción</strong>
-              <span>almacen / almacen123 · Recepciones, Entradas, Kárdex</span>
-            </button>
-          </div>
-        </div>
       </div>
     </div>
   `;
@@ -99,10 +77,6 @@ function renderLogin() {
     e.preventDefault();
     doLogin(document.getElementById("login-user").value, document.getElementById("login-pass").value);
   };
-
-  appEl.querySelectorAll(".demo-btn").forEach((btn) => {
-    btn.onclick = () => doLogin(btn.dataset.u, btn.dataset.p);
-  });
 }
 
 async function renderShell() {

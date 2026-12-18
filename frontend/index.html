@@ -12,8 +12,8 @@
   <div id="modal-root"></div>
   <div id="toast-root" class="toast-container"></div>
   <script>
-    // En InfinityFree, coloca aquí la URL de tu backend (ej. "https://tu-api.onrender.com")
-    window.API_BASE_URL = window.API_BASE_URL || "";
+    const isLocal = ["127.0.0.1", "localhost"].includes(window.location.hostname);
+    window.API_BASE_URL = isLocal ? "" : "https://jsolutions1.onrender.com";
   </script>
   <script type="module" src="./js/app.js"></script>
 </body>
