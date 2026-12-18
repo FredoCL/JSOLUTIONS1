@@ -222,6 +222,15 @@ export async function renderSalesReport(container) {
         category: { title: "Categoría", isTickets: false, fn: () => groupItems((_, __, p) => p?.category || "General") },
         margins: { title: "Artículo (Márgenes y Utilidades)", isTickets: false, fn: () => groupItems((_, it) => `${it.sku_primary} — ${it.description}`) },
         product: { title: "Tipo / Producto", isTickets: false, fn: () => groupItems((_, it, p) => `[${p?.category || "General"}] ${it.sku_primary} — ${it.description}`) },
+        negative: {
+          title: "Artículo con Existencia Negativa / Sin Stock",
+          isTickets: false,
+          fn: () =>
+            groupItems((_, it, p) => {
+              const stk = Number(p?.current_stock ?? 0);
+              return stk <= 0 ? `${it.sku_primary} — ${it.description} (Exist: ${num(stk)})` : null;
+            }).filter((r) => r.key !== null),
+        },
         hour: {
           title: "Hora del Día",
           isTickets: true,
@@ -279,6 +288,7 @@ export async function renderSalesReport(container) {
               <option value="hour" ${reportType === "hour" ? "selected" : ""}>Por Hora</option>
               <option value="cashier" ${reportType === "cashier" ? "selected" : ""}>Por Cajero</option>
               <option value="shift" ${reportType === "shift" ? "selected" : ""}>Por Turno</option>
+              <option value="negative" ${reportType === "negative" ? "selected" : ""}>Venta Negativa (Sin Existencia)</option>
             </select>
             <select class="input" id="sr-mode" style="width:120px;">
               <option value="day" ${mode === "day" ? "selected" : ""}>Por Día</option>

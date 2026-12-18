@@ -149,7 +149,7 @@ def create_sale(db: Session, payload: SaleCreateRequest, user: AuthenticatedUser
             )
 
             stock_after = r3(stock_before - qty_sold)
-            if stock_after < Decimal("0.000"):
+            if not allow_negative and stock_after < Decimal("0.000"):
                 raise HTTPException(
                     status_code=status.HTTP_400_BAD_REQUEST,
                     detail=f"Stock negativo no permitido por integridad de Kárdex ({prod.sku_primary})",

@@ -108,7 +108,6 @@ class Product(Base):
         CheckConstraint("ieps_type IN ('NONE', 'RATE', 'QUOTA')", name="ck_product_ieps_type"),
         CheckConstraint("ieps_value >= 0", name="ck_product_ieps_value"),
         CheckConstraint("sale_price >= 0", name="ck_product_sale_price"),
-        CheckConstraint("current_stock >= 0", name="ck_product_stock_nonneg"),
         CheckConstraint("min_stock >= 0", name="ck_product_min_stock"),
     )
 
@@ -406,7 +405,6 @@ class KardexMovement(Base):
             name="ck_kardex_movement_type",
         ),
         CheckConstraint("qty_delta <> 0", name="ck_kardex_qty_nonzero"),
-        CheckConstraint("stock_after >= 0", name="ck_kardex_stock_nonneg"),
         Index("idx_kardex_prod_date", "product_id", "created_at", "id"),
         Index("idx_kardex_type_date", "movement_type", "created_at"),
         Index("idx_kardex_folio", "reference_folio"),

@@ -27,16 +27,8 @@ export async function renderPOS(container, ctx) {
     }
     const existing = cart.find((c) => c.product.id === prod.id);
     if (existing) {
-      if (existing.qty + 1 > prod.current_stock) {
-        showToast(`Existencia insuficiente (${prod.current_stock} disponibles)`, "error");
-        return;
-      }
       existing.qty += 1;
     } else {
-      if (prod.current_stock <= 0) {
-        showToast(`Sin existencia para ${prod.description}`, "error");
-        return;
-      }
       cart.push({
         product: prod,
         code_used: codeUsed || prod.matched_code || prod.sku_primary,
@@ -274,7 +266,7 @@ export async function renderPOS(container, ctx) {
                       </div>
                     </td>
                     <td class="num">
-                      <input class="input cart-qty" data-idx="${idx}" type="number" min="0.001" max="${ln.product.current_stock}" step="1" value="${ln.qty}" style="width:74px; text-align:right; padding:4px 6px;" />
+                      <input class="input cart-qty" data-idx="${idx}" type="number" min="0.001" step="1" value="${ln.qty}" style="width:74px; text-align:right; padding:4px 6px;" />
                     </td>
                     <td class="num">${money(ln.product.sale_price)}</td>
                     <td class="num" style="font-size:11.5px;">
@@ -346,9 +338,6 @@ export async function renderPOS(container, ctx) {
         const val = Number(inp.value || 0);
         if (val <= 0) {
           cart.splice(idx, 1);
-        } else if (val > cart[idx].product.current_stock) {
-          showToast(`Máximo disponible: ${cart[idx].product.current_stock}`, "error");
-          cart[idx].qty = cart[idx].product.current_stock;
         } else {
           cart[idx].qty = val;
         }
@@ -428,88 +417,41 @@ export async function renderPOS(container, ctx) {
           <div>
             <div class="card">
               <div class="card-header">
-                <h3 class="card-title">Buscador POS (Código Interno / Barras / Proveedor / Descripción)</h3>
+                <h3 class="card-title">Escáner / Captura Rápida POS</h3>
               </div>
-              <form id="pos-search-form" class="flex-gap" style="margin-bottom:12px;">
-                <input class="input" id="pos-search-input" placeholder="Escanea o escribe código (ej. 7501055300075, BEB-001, BV-RC600)..." style="flex:1;" />
-                <button class="btn btn-primary" type="submit">Buscar</button>
+              <form id="pos-search-form" class="flex-gap" style="margin-bottom:4px;">
+                <input class="input" id="pos-search-input" placeholder="Escanea código de barras o escribe SKU..." style="flex:1; font-size:15px; padding:10px 12px;" autofocus />
+                <button class="btn btn-primary" type="submit" style="padding:10px 18px; font-size:15px;">Agregar</button>
               </form>
-              <div class="table-wrap">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Artículo y Códigos</th>
-                      <th class="num">Exist.</th>
-                      <th class="num">IVA / IEPS</th>
-                      <th class="num">PVP</th>
-                      <th></th>
-                    </tr>
-                  </thead>
-                  <tbody id="pos-search-tbody"></tbody>
-                </table>
-              </div>
+              <div class="muted" style="font-size:12px;">Usa el lector de código de barras o teclea el SKU/código y presiona <strong>Enter</strong> para agregarlo a la cuenta.</div>
             </div>
           </div>
           <div id="pos-cart-panel"></div>
         </div>
       `;
 
-      const renderResults = () => {
-        const tbody = document.getElementById("pos-search-tbody");
-        tbody.innerHTML = searchResults
-          .map(
-            (p) => `
-          <tr>
-            <td>
-              <strong>${esc(p.description)}</strong>
-              <div class="muted" style="font-size:11.5px;">
-                <span class="code-chip">${esc(p.sku_primary)}</span>
-                ${p.primary_barcode ? `<span class="code-chip">${esc(p.primary_barcode)}</span>` : ""}
-                · ${esc(p.presentation)}
-              </div>
-            </td>
-            <td class="num">
-              <span class="badge ${p.current_stock <= p.min_stock ? "badge-amber" : "badge-green"}">${num(p.current_stock)}</span>
-            </td>
-            <td class="num" style="font-size:11.5px;">
-              IVA ${(p.iva_rate * 100).toFixed(0)}%<br/>
-              ${iepsLabel(p.ieps_type, p.ieps_value)}
-            </td>
-            <td class="num"><strong>${money(p.sale_price)}</strong></td>
-            <td class="num">
-              <button class="btn btn-primary btn-sm pos-add-btn" data-id="${p.id}" ${p.current_stock <= 0 ? "disabled" : ""}>+ Agregar</button>
-            </td>
-          </tr>`
-          )
-          .join("");
-
-        tbody.querySelectorAll(".pos-add-btn").forEach((btn) => {
-          btn.onclick = () => {
-            const p = searchResults.find((x) => x.id === Number(btn.dataset.id));
-            if (p) addToCart(p);
-          };
-        });
-      };
-
-      renderResults();
       drawCartOnly();
 
       const searchForm = document.getElementById("pos-search-form");
       const searchInp = document.getElementById("pos-search-input");
+      if (searchInp) searchInp.focus();
       searchForm.onsubmit = async (e) => {
         e.preventDefault();
         const q = searchInp.value.trim();
+        if (!q) return;
         searchResults = await api(`/api/kardex/search-products?q=${encodeURIComponent(q)}`);
-        // If exact barcode/SKU match & single result, auto-add for barcode scanner workflow
-        if (
-          q &&
-          searchResults.length === 1 &&
-          searchResults[0].codes.some((c) => c.is_active && c.code.toLowerCase() === q.toLowerCase())
-        ) {
-          addToCart(searchResults[0], q);
+        if (searchResults.length === 0) {
+          showToast(`Código no encontrado: ${q}`, "error");
+        } else {
+          const exact = searchResults.find((p) =>
+            p.codes.some((c) => c.is_active && c.code.toLowerCase() === q.toLowerCase()) ||
+            p.sku_primary.toLowerCase() === q.toLowerCase() ||
+            (p.primary_barcode || "").toLowerCase() === q.toLowerCase()
+          );
+          addToCart(exact || searchResults[0], q);
           searchInp.value = "";
         }
-        renderResults();
+        searchInp.focus();
       };
     } else {
       body.innerHTML = `
