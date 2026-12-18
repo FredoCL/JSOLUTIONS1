@@ -54,17 +54,25 @@ def atomic_transaction(db: Session) -> Generator[Session, None, None]:
     """
     Execute a block inside a strict ACID transaction.
 
-    On SQLite, uses BEGIN IMMEDIATE when starting a new transaction so concurrent
-    stock, average cost, order, reception, or sale writes serialize cleanly
-    without SQLITE_BUSY write-upgrade deadlocks.
+    Uses an explicit depth counter on ``db.info`` instead of ``db.in_transaction()``
+    because SQLAlchemy 2.0 begins an implicit transaction on prior ``SELECT`` queries
+    (such as ``get_current_user``), which would otherwise skip ``db.commit()``.
     """
-    is_sqlite = db.bind is not None and db.bind.dialect.name == "sqlite"
-    if db.in_transaction():
-        # Already inside an outer transaction: use a SAVEPOINT (nested transaction).
-        with db.begin_nested():
-            yield db
+    depth = db.info.get("_atomic_depth", 0)
+    if depth > 0:
+        db.info["_atomic_depth"] = depth + 1
+        try:
+            with db.begin_nested():
+                yield db
+        finally:
+            db.info["_atomic_depth"] = depth
         return
 
+    is_sqlite = db.bind is not None and db.bind.dialect.name == "sqlite"
+    if is_sqlite and db.in_transaction():
+        db.rollback()
+
+    db.info["_atomic_depth"] = 1
     try:
         if is_sqlite:
             db.execute(text("BEGIN IMMEDIATE"))
@@ -73,3 +81,5 @@ def atomic_transaction(db: Session) -> Generator[Session, None, None]:
     except Exception:
         db.rollback()
         raise
+    finally:
+        db.info["_atomic_depth"] = 0
