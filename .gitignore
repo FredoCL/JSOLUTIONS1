@@ -2,7 +2,6 @@
 __pycache__/
 *.pyc
 .pytest_cache/
-erp_pos.db
 erp_pos.db-shm
 erp_pos.db-wal
 .env
