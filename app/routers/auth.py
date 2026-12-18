@@ -61,7 +61,7 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)):
     token = create_access_token(user.id, user.username, user.role.code)
     assigned_branch_id = db.scalar(
         select(UserBranchAssignment.branch_id).where(UserBranchAssignment.user_id == user.id).limit(1)
-    ) or 1
+    )
     return {
         "access_token": token,
         "token_type": "bearer",
@@ -82,7 +82,7 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)):
 def get_me(current_user: AuthenticatedUser = Depends(get_current_user), db: Session = Depends(get_db)):
     assigned_branch_id = db.scalar(
         select(UserBranchAssignment.branch_id).where(UserBranchAssignment.user_id == current_user.id).limit(1)
-    ) or 1
+    )
     return {
         "id": current_user.id,
         "username": current_user.username,

@@ -39,9 +39,9 @@ function renderLogin() {
   appEl.innerHTML = `
     <div class="login-shell">
       <div class="login-card">
-        <div class="badge badge-blue" style="margin-bottom:8px;">POS + ERP Retail Integral (ACID + RBAC)</div>
-        <h1>NexoPOS + ERP</h1>
-        <p class="muted" style="margin-top:0;">Inicia sesión para operar caja, compras, almacén, kárdex y administración.</p>
+        <div style="text-align:center; margin-bottom:14px;">
+          <img src="./assets/logo.png" alt="J Solutions" style="max-height:80px; object-fit:contain;" />
+        </div>
 
         <form id="login-form">
           <div class="field" style="margin-bottom:10px;">
@@ -54,6 +54,9 @@ function renderLogin() {
           </div>
           <button class="btn btn-primary" type="submit" style="width:100%; padding:10px;">Ingresar al Sistema</button>
         </form>
+        <div class="muted" style="text-align:center; margin-top:12px; font-size:12.5px;">
+          ¿Olvidaste la contraseña? Contactar a soporte
+        </div>
       </div>
     </div>
   `;
@@ -157,6 +160,17 @@ async function renderShell() {
   };
 
   const viewContainer = document.getElementById("view-content");
+  const needsBranch = ["CASHIER", "GERENTE_TIENDA", "SUBGERENTE_TIENDA"].includes(currentUser?.role_code);
+  if (needsBranch && !currentUser?.assigned_branch_id) {
+    viewContainer.innerHTML = `
+      <div class="card" style="max-width:520px; margin:40px auto; text-align:center;">
+        <div class="alert alert-warn" style="font-size:15px; font-weight:700;">
+          FALTA ASIGNAR SUCURSAL, CONTACTE CON SOPORTE
+        </div>
+      </div>
+    `;
+    return;
+  }
   try {
     await activeRouteObj.render(viewContainer, { user: currentUser, hasPerm });
   } catch (err) {

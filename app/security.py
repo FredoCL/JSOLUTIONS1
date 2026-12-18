@@ -44,7 +44,6 @@ ROLE_PERMISSIONS: dict[str, list[str]] = {
         "catalog.read",
         "pos.read_prices",
         "pos.sell",
-        "pos.return",
         "pos.sales.read",
         "reports.read",
     ],
@@ -62,11 +61,11 @@ ROLE_PERMISSIONS: dict[str, list[str]] = {
     "GERENTE_TIENDA": [
         "catalog.read", "suppliers.read", "purchase_orders.read", "purchase_orders.write",
         "receptions.read", "receptions.write", "entries.read", "kardex.read", "kardex.adjust",
-        "pos.read_prices", "pos.sales.read", "reports.read",
+        "pos.read_prices", "pos.sales.read", "pos.return", "reports.read",
     ],
     "SUBGERENTE_TIENDA": [
         "catalog.read", "suppliers.read", "purchase_orders.read", "receptions.read",
-        "entries.read", "kardex.read", "kardex.adjust", "pos.read_prices", "reports.read",
+        "entries.read", "kardex.read", "kardex.adjust", "pos.read_prices", "pos.return", "reports.read",
     ],
     "GERENTE_ZONA": [
         "catalog.read", "suppliers.read", "purchase_orders.read", "entries.read",

@@ -620,3 +620,56 @@ tr:hover td {
     gap: 8px;
   }
 }
+
+
+/* Clean Full-Page Print / PDF Styles */
+@media print {
+  body {
+    background: #ffffff !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  .sidebar,
+  .topbar,
+  .tabs,
+  .btn,
+  #modal-close-btn,
+  #toast-root {
+    display: none !important;
+  }
+  .layout {
+    display: block !important;
+  }
+  .content {
+    padding: 0 !important;
+  }
+  body:has(#modal-root:not(:empty)) #app {
+    display: none !important;
+  }
+  .modal-backdrop {
+    position: static !important;
+    background: transparent !important;
+    padding: 0 !important;
+    display: block !important;
+  }
+  .modal {
+    position: static !important;
+    max-width: 100% !important;
+    width: 100% !important;
+    max-height: none !important;
+    overflow: visible !important;
+    box-shadow: none !important;
+    border: none !important;
+    padding: 0 !important;
+  }
+  .table-wrap {
+    overflow: visible !important;
+  }
+  table {
+    width: 100% !important;
+    font-size: 11px !important;
+  }
+  th, td {
+    padding: 4px 6px !important;
+  }
+}

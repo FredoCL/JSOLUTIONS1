@@ -1,15 +1,17 @@
-import { api } from "./api.js";
+import { api, showToast } from "./api.js";
 import { esc, fmtDate, money, num } from "./format.js";
 import { openModal } from "./modal.js";
 
 export async function renderSalesReport(container) {
   const today = new Date().toISOString().slice(0, 10);
   let mode = "day";
+  let activeTab = "reportes";
   let reportType = "detail";
   let dayVal = today;
   let monthVal = today.slice(0, 7);
   let yearVal = today.slice(0, 4);
   let sales = [];
+  let shifts = [];
   let productsMap = new Map();
 
   function getRange() {
@@ -24,15 +26,59 @@ export async function renderSalesReport(container) {
 
   async function loadSales() {
     const { from, to } = getRange();
-    const [salesData, prodsData] = await Promise.all([
+    const [salesData, prodsData, shiftsData] = await Promise.all([
       api(`/api/sales?date_from=${encodeURIComponent(from)}&date_to=${encodeURIComponent(to)}`),
       productsMap.size === 0 ? api("/api/products").catch(() => []) : Promise.resolve(null),
+      api("/api/shifts").catch(() => []),
     ]);
     sales = salesData;
+    shifts = shiftsData;
     if (prodsData) {
       productsMap = new Map(prodsData.map((p) => [p.id, p]));
     }
     draw();
+  }
+
+  function showCorteTicketModal(sh) {
+    openModal(
+      `Ticket de Corte de Caja — Turno #${sh.id}`,
+      `
+      <div class="grid-2" style="margin-bottom:12px; font-size:13px;">
+        <div>
+          <div><strong>Cajero (Entrega):</strong> ${esc(sh.cashier_name)}</div>
+          <div><strong>Autorizó Base:</strong> ${esc(sh.authorized_by_name)}</div>
+          <div><strong>Apertura:</strong> ${fmtDate(sh.opened_at)}</div>
+        </div>
+        <div>
+          <div><strong>Cierre / Corte:</strong> ${fmtDate(sh.closed_at)}</div>
+          <div><strong>Base Liquidada:</strong> <span class="badge badge-green">${money(sh.opening_cash)}</span></div>
+          <div><strong>Estatus:</strong> <span class="badge badge-blue">${esc(sh.status)}</span></div>
+        </div>
+      </div>
+      <div class="breakdown-box" style="margin-bottom:14px;">
+        <div class="breakdown-line"><span>Efectivo (CASH):</span><strong>${money(sh.cash_total)}</strong></div>
+        <div class="breakdown-line"><span>Pagos con Tarjeta (CARD):</span><strong>${money(sh.card_total)}</strong></div>
+        <div class="breakdown-line"><span>Recargas Telefónicas (RECHARGE):</span><strong>${money(sh.recharge_total)}</strong></div>
+        <div class="breakdown-line"><span>Transferencias (TRANSFER):</span><strong>${money(sh.transfer_total)}</strong></div>
+        <div class="breakdown-line"><span>Vales (VOUCHER):</span><strong>${money(sh.voucher_total)}</strong></div>
+        <div class="breakdown-line"><span>Mixto (MIXED):</span><strong>${money(sh.mixed_total)}</strong></div>
+        <div class="breakdown-line total"><span>TOTAL VENTAS DEL CORTE:</span><span>${money(sh.grand_total)}</span></div>
+      </div>
+      <div class="grid-2" style="margin-top:20px; padding-top:12px; text-align:center;">
+        <div>
+          <div style="width:200px; border-bottom:1px solid var(--text); margin:24px auto 4px;"></div>
+          <div class="muted" style="font-size:11.5px;">Firma quien realiza el Corte (Gerente)</div>
+        </div>
+        <div>
+          <div style="width:200px; border-bottom:1px solid var(--text); margin:24px auto 4px;"></div>
+          <div class="muted" style="font-size:11.5px;">Firma quien entrega (Cajero)</div>
+        </div>
+      </div>
+      <div class="flex-gap" style="justify-content:flex-end; margin-top:14px;">
+        <button class="btn btn-primary" onclick="window.print()">Imprimir Ticket de Corte</button>
+      </div>
+      `
+    );
   }
 
   function showSaleDetail(sale) {
@@ -172,7 +218,51 @@ export async function renderSalesReport(container) {
     const totalProfit = sales.reduce((a, s) => a + Number(s.gross_profit || 0), 0);
 
     let tableHtml = "";
-    if (reportType === "detail") {
+    if (reportType === "cut") {
+      tableHtml = `
+        <table>
+          <thead>
+            <tr>
+              <th>Turno</th>
+              <th>Cajero</th>
+              <th>Apertura</th>
+              <th class="num">Base</th>
+              <th>Base Liq.</th>
+              <th>Estatus</th>
+              <th class="num">Total Venta</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${
+              shifts.length
+                ? shifts
+                    .map(
+                      (sh) => `
+              <tr>
+                <td class="mono">#${sh.id}</td>
+                <td>${esc(sh.cashier_name)}</td>
+                <td>${fmtDate(sh.opened_at)}</td>
+                <td class="num">${money(sh.opening_cash)}</td>
+                <td>${sh.base_liquidated ? `<span class="badge badge-green">Liquidada</span>` : `<span class="badge badge-amber">Pendiente</span>`}</td>
+                <td><span class="badge ${sh.status === "OPEN" ? "badge-blue" : "badge-slate"}">${esc(sh.status)}</span></td>
+                <td class="num"><strong>${money(sh.grand_total)}</strong></td>
+                <td>
+                  <div class="flex-gap">
+                    ${sh.status === "OPEN" && !sh.base_liquidated ? `<button class="btn btn-secondary btn-sm sh-liq-btn" data-id="${sh.id}">1. Liquidar Base</button>` : ""}
+                    ${sh.status === "OPEN" && sh.base_liquidated ? `<button class="btn btn-primary btn-sm sh-close-btn" data-id="${sh.id}">2. Realizar Corte</button>` : ""}
+                    ${sh.status === "CLOSED" ? `<button class="btn btn-secondary btn-sm sh-print-btn" data-id="${sh.id}">Imprimir Corte</button>` : ""}
+                  </div>
+                </td>
+              </tr>`
+                    )
+                    .join("")
+                : `<tr><td colspan="8" class="muted" style="text-align:center; padding:18px;">Sin turnos de caja registrados.</td></tr>`
+            }
+          </tbody>
+        </table>
+      `;
+    } else if (reportType === "detail") {
       tableHtml = `
         <table>
           <thead>
@@ -275,6 +365,68 @@ export async function renderSalesReport(container) {
     }
 
     container.innerHTML = `
+      <div class="tabs">
+        <button class="tab-btn ${activeTab === "reportes" ? "active" : ""}" data-srtab="reportes">Reportes de Ventas</button>
+        <button class="tab-btn ${activeTab === "cajeros" ? "active" : ""}" data-srtab="cajeros">Cajeros</button>
+      </div>
+      ${
+        activeTab === "cajeros"
+          ? `
+        <div class="card">
+          <div class="card-header">
+            <h3 class="card-title">Cajeros &amp; Cortes de Caja (Turnos)</h3>
+            <div class="flex-gap">
+              <input class="input" id="sh-conc-date" type="date" value="${today}" style="width:155px;" />
+              <button class="btn btn-primary btn-sm" id="sh-concentrado-btn">Concentrado de Cortes (Matriz)</button>
+              <span class="badge badge-slate">${shifts.length} turno(s)</span>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Turno</th>
+                  <th>Cajero</th>
+                  <th>Apertura</th>
+                  <th class="num">Base</th>
+                  <th>Base Liq.</th>
+                  <th>Estatus</th>
+                  <th class="num">Total Venta</th>
+                  <th>Acciones</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${
+                  shifts.length
+                    ? shifts
+                        .map(
+                          (sh) => `
+                  <tr>
+                    <td class="mono">#${sh.id}</td>
+                    <td>${esc(sh.cashier_name)}</td>
+                    <td>${fmtDate(sh.opened_at)}</td>
+                    <td class="num">${money(sh.opening_cash)}</td>
+                    <td>${sh.base_liquidated ? `<span class="badge badge-green">Liquidada</span>` : `<span class="badge badge-amber">Pendiente</span>`}</td>
+                    <td><span class="badge ${sh.status === "OPEN" ? "badge-blue" : "badge-slate"}">${esc(sh.status)}</span></td>
+                    <td class="num"><strong>${money(sh.grand_total)}</strong></td>
+                    <td>
+                      <div class="flex-gap">
+                        ${sh.status === "OPEN" && !sh.base_liquidated ? `<button class="btn btn-secondary btn-sm sh-liq-btn" data-id="${sh.id}">1. Liquidar Base</button>` : ""}
+                        ${sh.status === "OPEN" && sh.base_liquidated ? `<button class="btn btn-primary btn-sm sh-close-btn" data-id="${sh.id}">2. Realizar Corte</button>` : ""}
+                        ${sh.status === "CLOSED" ? `<button class="btn btn-secondary btn-sm sh-print-btn" data-id="${sh.id}">Imprimir Corte</button>` : ""}
+                      </div>
+                    </td>
+                  </tr>`
+                        )
+                        .join("")
+                    : `<tr><td colspan="8" class="muted" style="text-align:center; padding:18px;">Sin turnos de caja registrados.</td></tr>`
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `
+          : `
       <div class="card">
         <div class="card-header">
           <h3 class="card-title">Ventas y Reportes</h3>
@@ -327,29 +479,138 @@ export async function renderSalesReport(container) {
 
         <div class="table-wrap">${tableHtml}</div>
       </div>
+      `
+      }
     `;
 
-    document.getElementById("sr-type").onchange = (e) => {
-      reportType = e.target.value;
-      draw();
-    };
-    document.getElementById("sr-mode").onchange = (e) => {
-      mode = e.target.value;
-      draw();
-    };
-    document.getElementById("sr-query-btn").onclick = async () => {
-      const val = document.getElementById("sr-val").value;
-      if (mode === "day") dayVal = val;
-      else if (mode === "month") monthVal = val;
-      else yearVal = val;
-      await loadSales();
-    };
+    container.querySelectorAll("[data-srtab]").forEach((b) => {
+      b.onclick = () => {
+        activeTab = b.dataset.srtab;
+        draw();
+      };
+    });
+
+    if (activeTab === "reportes") {
+      document.getElementById("sr-type").onchange = (e) => {
+        reportType = e.target.value;
+        draw();
+      };
+      document.getElementById("sr-mode").onchange = (e) => {
+        mode = e.target.value;
+        draw();
+      };
+      document.getElementById("sr-query-btn").onclick = async () => {
+        const val = document.getElementById("sr-val").value;
+        if (mode === "day") dayVal = val;
+        else if (mode === "month") monthVal = val;
+        else yearVal = val;
+        await loadSales();
+      };
+    }
     container.querySelectorAll(".sr-view-btn").forEach((btn) => {
       btn.onclick = () => {
         const s = sales.find((x) => x.id === Number(btn.dataset.id));
         if (s) showSaleDetail(s);
       };
     });
+    container.querySelectorAll(".sh-liq-btn").forEach((btn) => {
+      btn.onclick = async () => {
+        await api(`/api/shifts/${btn.dataset.id}/liquidate-base`, { method: "POST" });
+        await loadSales();
+      };
+    });
+    container.querySelectorAll(".sh-close-btn").forEach((btn) => {
+      btn.onclick = async () => {
+        const closed = await api(`/api/shifts/${btn.dataset.id}/close`, { method: "POST", body: { notes: "" } });
+        await loadSales();
+        showCorteTicketModal(closed);
+      };
+    });
+    container.querySelectorAll(".sh-print-btn").forEach((btn) => {
+      btn.onclick = () => {
+        const sh = shifts.find((x) => x.id === Number(btn.dataset.id));
+        if (sh) showCorteTicketModal(sh);
+      };
+    });
+    const concBtn = document.getElementById("sh-concentrado-btn");
+    if (concBtn) {
+      concBtn.onclick = () => {
+        const selDate = document.getElementById("sh-conc-date")?.value || today;
+        const pendingForDay = shifts.filter(
+          (s) => s.status !== "CLOSED" && ((s.opened_at || "").slice(0, 10) === selDate)
+        );
+        if (pendingForDay.length > 0) {
+          showToast(
+            `No se puede visualizar/imprimir: hay ${pendingForDay.length} cajero(s) sin liquidar y cerrar en ${selDate}.`,
+            "error"
+          );
+          return;
+        }
+        const closed = shifts.filter(
+          (s) => s.status === "CLOSED" && ((s.closed_at || s.opened_at || "").slice(0, 10) === selDate)
+        );
+        if (!closed.length) {
+          showToast(`No hay cortes cerrados para el día ${selDate}`, "info");
+          return;
+        }
+        const concepts = [
+          { label: "TOTAL Z (VENTA TOTAL)", fn: (s) => s.grand_total },
+          { label: "BASE INICIAL LIQUIDADA", fn: (s) => s.opening_cash },
+          { label: "EFECTIVO", fn: (s) => s.cash_total },
+          { label: "TARJETA", fn: (s) => s.card_total },
+          { label: "RECARGAS TELEFÓNICAS", fn: (s) => s.recharge_total },
+          { label: "TRANSFERENCIAS (SPEI)", fn: (s) => s.transfer_total },
+          { label: "VALES", fn: (s) => s.voucher_total },
+          { label: "MIXTO", fn: (s) => s.mixed_total },
+        ];
+        openModal(
+          "Concentrado de Cortes Liquidados de Todas las Cajas",
+          `
+          <div class="flex-gap" style="justify-content:space-between; margin-bottom:10px; font-size:12.5px;">
+            <div><strong>Fecha de Impresión:</strong> ${fmtDate(new Date().toISOString())}</div>
+            <div><strong>Turnos incluidos:</strong> ${closed.length}</div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>CONCEPTO</th>
+                  ${closed.map((s) => `<th class="num">CAJ #${s.id}<div class="muted" style="font-size:10px;">${esc(s.cashier_name)}</div></th>`).join("")}
+                  <th class="num">TOTALES</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${concepts
+                  .map((c) => {
+                    const rowTot = closed.reduce((a, s) => a + Number(c.fn(s) || 0), 0);
+                    return `
+                  <tr>
+                    <td><strong>${c.label}</strong></td>
+                    ${closed.map((s) => `<td class="num">${money(c.fn(s))}</td>`).join("")}
+                    <td class="num"><strong>${money(rowTot)}</strong></td>
+                  </tr>`;
+                  })
+                  .join("")}
+              </tbody>
+            </table>
+          </div>
+          <div class="grid-2" style="margin-top:24px; padding-top:12px; text-align:center;">
+            <div>
+              <div style="width:220px; border-bottom:1px solid var(--text); margin:24px auto 4px;"></div>
+              <div class="muted" style="font-size:11.5px;">FIRMAS CAJEROS</div>
+            </div>
+            <div>
+              <div style="width:220px; border-bottom:1px solid var(--text); margin:24px auto 4px;"></div>
+              <div class="muted" style="font-size:11.5px;">FIRMA GERENTE</div>
+            </div>
+          </div>
+          <div class="flex-gap" style="justify-content:flex-end; margin-top:14px;">
+            <button class="btn btn-primary" onclick="window.print()">Imprimir Concentrado</button>
+          </div>
+          `
+        );
+      };
+    }
   }
 
   await loadSales();

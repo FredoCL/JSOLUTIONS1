@@ -262,10 +262,17 @@ def test_multicode_search_soft_delete_and_pos_sale_return(client: TestClient):
     )
     assert oversell.status_code == 400
 
-    # Customer return 1 of 2
-    ret_res = client.post(
+    # Cashier cannot perform returns (403); Manager/Admin performs return 1 of 2
+    assert client.post(
         f"/api/sales/{sale['id']}/return",
         headers=caja_hdr,
+        json={"reason": "Intento cajero", "items": [{"sale_item_id": sale["items"][0]["id"], "qty_return": 1}]},
+    ).status_code == 403
+
+    admin_hdr = _login(client, "admin", "admin123")
+    ret_res = client.post(
+        f"/api/sales/{sale['id']}/return",
+        headers=admin_hdr,
         json={
             "reason": "Cliente cambió de sabor",
             "items": [{"sale_item_id": sale["items"][0]["id"], "qty_return": 1}],

@@ -9,14 +9,17 @@ export async function renderPOS(container, ctx) {
   let cart = [];
   let searchResults = [];
   let salesList = [];
+  let currentShift = null;
 
   async function loadInitial() {
-    const [prods, sales] = await Promise.all([
+    const [prods, sales, shift] = await Promise.all([
       api("/api/kardex/search-products?q="),
       ctx.hasPerm("pos.sales.read") ? api("/api/sales") : Promise.resolve([]),
+      canSell ? api("/api/shifts/current").catch(() => null) : Promise.resolve(null),
     ]);
     searchResults = prods;
     salesList = sales;
+    currentShift = shift;
     draw();
   }
 
@@ -298,12 +301,47 @@ export async function renderPOS(container, ctx) {
                 <option value="CASH">Efectivo</option>
                 <option value="CARD">Tarjeta</option>
                 <option value="TRANSFER">Transferencia</option>
+                <option value="RECHARGE">Recarga Telefónica</option>
+                <option value="VOUCHER">Vales</option>
                 <option value="MIXED">Mixto</option>
               </select>
             </div>
             <div class="field">
               <label>Monto Recibido ($)</label>
               <input class="input" id="pos-tendered" type="number" step="0.01" value="${summary.total.toFixed(2)}" />
+            </div>
+          </div>
+          <div id="pos-transfer-box" style="display:none; border:1px solid var(--border); border-radius:8px; padding:10px; margin-bottom:10px; background:var(--surface-alt);">
+            <div style="font-weight:700; margin-bottom:8px; font-size:12.5px;">Datos del Comprobante de Transferencia (SPEI)</div>
+            <div class="form-row">
+              <div class="field">
+                <label>Fecha de operación *</label>
+                <input class="input" id="tr-date" type="date" value="${new Date().toISOString().slice(0, 10)}" />
+              </div>
+              <div class="field">
+                <label>Clave de rastreo / Referencia *</label>
+                <input class="input" id="tr-clave" maxlength="30" placeholder="Hasta 30 caracteres alfanuméricos" />
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="field">
+                <label>Institución emisora *</label>
+                <input class="input" id="tr-bank-out" placeholder="Banco que envía" />
+              </div>
+              <div class="field">
+                <label>Institución receptora *</label>
+                <input class="input" id="tr-bank-in" placeholder="Banco destino" />
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="field">
+                <label>Cuenta beneficiaria *</label>
+                <input class="input" id="tr-account" maxlength="18" placeholder="CLABE (18), Tarjeta (16) o Celular" />
+              </div>
+              <div class="field">
+                <label>Monto del pago ($) *</label>
+                <input class="input" id="tr-amount" type="number" step="0.01" value="${summary.total.toFixed(2)}" />
+              </div>
             </div>
           </div>
           <div class="form-row">
@@ -363,12 +401,34 @@ export async function renderPOS(container, ctx) {
       updateChange();
     }
 
+    const payMethodSel = document.getElementById("pos-pay-method");
+    const transferBox = document.getElementById("pos-transfer-box");
+    if (payMethodSel && transferBox) {
+      payMethodSel.onchange = () => {
+        transferBox.style.display = payMethodSel.value === "TRANSFER" ? "block" : "none";
+      };
+    }
+
     const checkoutBtn = document.getElementById("pos-checkout-btn");
     if (checkoutBtn) {
       checkoutBtn.onclick = async () => {
         const payment_method = document.getElementById("pos-pay-method").value;
         const amount_tendered = Number(document.getElementById("pos-tendered").value || 0);
         const customer_name = document.getElementById("pos-customer").value.trim() || "Público General";
+        let notes = "";
+        if (payment_method === "TRANSFER") {
+          const trDate = document.getElementById("tr-date").value;
+          const trClave = document.getElementById("tr-clave").value.trim();
+          const trBankOut = document.getElementById("tr-bank-out").value.trim();
+          const trBankIn = document.getElementById("tr-bank-in").value.trim();
+          const trAccount = document.getElementById("tr-account").value.trim();
+          const trAmount = Number(document.getElementById("tr-amount").value || 0);
+          if (!trDate || !trClave || !trBankOut || !trBankIn || !trAccount || trAmount <= 0) {
+            showToast("Completa todos los datos del comprobante de transferencia", "error");
+            return;
+          }
+          notes = `SPEI | Fecha: ${trDate} | Rastreo: ${trClave} | Emisor: ${trBankOut} | Receptor: ${trBankIn} | Cuenta: ${trAccount} | Monto: $${trAmount.toFixed(2)}`;
+        }
         try {
           const sale = await api("/api/sales", {
             method: "POST",
@@ -376,6 +436,7 @@ export async function renderPOS(container, ctx) {
               payment_method,
               amount_tendered,
               customer_name,
+              notes,
               items: cart.map((c) => ({
                 product_id: c.product.id,
                 code_used: c.code_used,
@@ -412,6 +473,52 @@ export async function renderPOS(container, ctx) {
 
     const body = document.getElementById("pos-tab-body");
     if (activeTab === "caja") {
+      if (isCashier && !currentShift) {
+        body.innerHTML = `
+          <div class="card" style="max-width:520px; margin:20px auto;">
+            <div class="card-header">
+              <h3 class="card-title">Abrir Turno de Caja (Autorización de Gerente)</h3>
+            </div>
+            <div class="alert alert-info" style="margin-bottom:12px;">
+              Para comenzar a cobrar, solicita al <strong>Gerente</strong> que autorice tu base inicial de efectivo.
+            </div>
+            <form id="shift-open-form">
+              <div class="field" style="margin-bottom:10px;">
+                <label>Base de Efectivo Inicial ($) *</label>
+                <input class="input" id="sh-cash" type="number" step="0.01" min="0" value="500.00" required />
+              </div>
+              <div class="field" style="margin-bottom:10px;">
+                <label>Usuario del Gerente *</label>
+                <input class="input" id="sh-mgr-user" placeholder="Ej. admin o gerente" required />
+              </div>
+              <div class="field" style="margin-bottom:14px;">
+                <label>Contraseña del Gerente *</label>
+                <input class="input" id="sh-mgr-pass" type="password" required />
+              </div>
+              <button class="btn btn-primary" type="submit" style="width:100%; padding:10px;">Autorizar Base y Abrir Turno</button>
+            </form>
+          </div>
+        `;
+        document.getElementById("shift-open-form").onsubmit = async (e) => {
+          e.preventDefault();
+          try {
+            currentShift = await api("/api/shifts/open", {
+              method: "POST",
+              body: {
+                opening_cash: Number(document.getElementById("sh-cash").value || 0),
+                manager_username: document.getElementById("sh-mgr-user").value.trim(),
+                manager_password: document.getElementById("sh-mgr-pass").value,
+              },
+            });
+            showToast(`Turno abierto con base de ${money(currentShift.opening_cash)}`, "success");
+            draw();
+          } catch (err) {
+            showToast(err.message, "error");
+          }
+        };
+        return;
+      }
+
       body.innerHTML = `
         <div class="pos-grid">
           <div>
@@ -422,6 +529,7 @@ export async function renderPOS(container, ctx) {
               <form id="pos-search-form" class="flex-gap" style="margin-bottom:4px;">
                 <input class="input" id="pos-search-input" placeholder="Escanea código de barras o escribe SKU..." style="flex:1; font-size:15px; padding:10px 12px;" autofocus />
                 <button class="btn btn-primary" type="submit" style="padding:10px 18px; font-size:15px;">Agregar</button>
+                <button class="btn btn-secondary" type="button" id="pos-quick-search-btn" style="padding:10px 14px; font-size:14px;">Búsqueda Rápida (F2)</button>
               </form>
               <div class="muted" style="font-size:12px;">Usa el lector de código de barras o teclea el SKU/código y presiona <strong>Enter</strong> para agregarlo a la cuenta.</div>
             </div>
@@ -452,6 +560,60 @@ export async function renderPOS(container, ctx) {
           searchInp.value = "";
         }
         searchInp.focus();
+      };
+
+      const openQuickSearch = () => {
+        openModal(
+          "Búsqueda Rápida de Artículos (F2)",
+          `
+          <input class="input" id="pos-qs-inp" placeholder="Escribe descripción, SKU o código..." style="width:100%; margin-bottom:10px; font-size:15px;" />
+          <div class="table-wrap" style="max-height:340px; overflow:auto;">
+            <table>
+              <thead><tr><th>SKU / Código</th><th>Descripción</th><th class="num">PVP</th><th></th></tr></thead>
+              <tbody id="pos-qs-tbody"></tbody>
+            </table>
+          </div>
+          `,
+          (close) => {
+            const qsInp = document.getElementById("pos-qs-inp");
+            const qsBody = document.getElementById("pos-qs-tbody");
+            const renderQs = async (q) => {
+              const list = await api(`/api/kardex/search-products?q=${encodeURIComponent(q)}`);
+              qsBody.innerHTML = list.length
+                ? list.slice(0, 25).map((p) => `
+                  <tr>
+                    <td class="mono">${esc(p.sku_primary)}</td>
+                    <td><strong>${esc(p.description)}</strong> <span class="muted">(${esc(p.presentation)})</span></td>
+                    <td class="num"><strong>${money(p.sale_price)}</strong></td>
+                    <td class="num"><button class="btn btn-primary btn-sm qs-pick" data-id="${p.id}">+ Agregar</button></td>
+                  </tr>`).join("")
+                : `<tr><td colspan="4" class="muted" style="text-align:center;">Sin resultados.</td></tr>`;
+              qsBody.querySelectorAll(".qs-pick").forEach((b) => {
+                b.onclick = () => {
+                  const prod = list.find((x) => x.id === Number(b.dataset.id));
+                  if (prod) addToCart(prod);
+                  close();
+                  searchInp?.focus();
+                };
+              });
+            };
+            let timer = null;
+            qsInp.oninput = () => {
+              clearTimeout(timer);
+              timer = setTimeout(() => renderQs(qsInp.value.trim()), 180);
+            };
+            renderQs("");
+            qsInp.focus();
+          }
+        );
+      };
+
+      document.getElementById("pos-quick-search-btn").onclick = openQuickSearch;
+      window.onkeydown = (e) => {
+        if (e.key === "F2" && document.getElementById("pos-quick-search-btn")) {
+          e.preventDefault();
+          openQuickSearch();
+        }
       };
     } else {
       body.innerHTML = `

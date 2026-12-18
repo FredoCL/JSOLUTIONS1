@@ -130,9 +130,12 @@ export async function renderAdmin(container, ctx) {
                   <td><span class="badge badge-blue">${esc(u.role_name)}</span></td>
                   <td>${u.is_active ? `<span class="badge badge-green">Activo</span>` : `<span class="badge badge-red">Inactivo</span>`}</td>
                   <td>
-                    <button class="btn btn-secondary btn-sm toggle-user-btn" data-id="${u.id}" data-active="${u.is_active}">
-                      ${u.is_active ? "Desactivar" : "Activar"}
-                    </button>
+                    <div class="flex-gap">
+                      <button class="btn btn-secondary btn-sm toggle-user-btn" data-id="${u.id}" data-active="${u.is_active}">
+                        ${u.is_active ? "Desactivar" : "Activar"}
+                      </button>
+                      <button class="btn btn-secondary btn-sm reset-pwd-btn" data-id="${u.id}" data-user="${esc(u.username)}">Contraseña</button>
+                    </div>
                   </td>
                 </tr>`
                 )
@@ -439,6 +442,21 @@ export async function renderAdmin(container, ctx) {
           });
           showToast("Estatus de usuario actualizado", "success");
           await renderAdmin(container, ctx);
+        } catch (err) {
+          showToast(err.message, "error");
+        }
+      };
+    });
+    container.querySelectorAll(".reset-pwd-btn").forEach((b) => {
+      b.onclick = async () => {
+        const pwd = window.prompt(`Nueva contraseña para @${b.dataset.user} (mínimo 4 caracteres):`);
+        if (!pwd) return;
+        try {
+          await api(`/api/admin/users/${b.dataset.id}`, {
+            method: "PATCH",
+            body: { password: pwd },
+          });
+          showToast(`Contraseña actualizada para @${b.dataset.user}`, "success");
         } catch (err) {
           showToast(err.message, "error");
         }

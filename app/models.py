@@ -343,7 +343,7 @@ class Sale(Base):
     __tablename__ = "sales"
     __table_args__ = (
         CheckConstraint("status IN ('COMPLETED', 'PARTIAL_RETURN', 'RETURNED')", name="ck_sale_status"),
-        CheckConstraint("payment_method IN ('CASH', 'CARD', 'TRANSFER', 'MIXED')", name="ck_sale_payment_method"),
+        CheckConstraint("payment_method IN ('CASH', 'CARD', 'TRANSFER', 'RECHARGE', 'VOUCHER', 'MIXED')", name="ck_sale_payment_method"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
@@ -484,3 +484,26 @@ class ZoneSupervisorAssignment(Base):
     zone_manager_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
     supervisor_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
+
+
+class CashierShift(Base):
+    __tablename__ = "turnos_caja"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    cashier_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
+    cashier_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    authorized_by: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
+    authorized_by_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    opening_cash: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=Decimal("0.00"))
+    base_liquidated: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="OPEN")
+    cash_total: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=Decimal("0.00"))
+    card_total: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=Decimal("0.00"))
+    transfer_total: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=Decimal("0.00"))
+    recharge_total: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=Decimal("0.00"))
+    voucher_total: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=Decimal("0.00"))
+    mixed_total: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=Decimal("0.00"))
+    grand_total: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False, default=Decimal("0.00"))
+    notes: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    opened_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

@@ -182,7 +182,7 @@ class SaleItemInput(BaseModel):
 
 
 class SaleCreateRequest(BaseModel):
-    payment_method: Literal["CASH", "CARD", "TRANSFER", "MIXED"] = "CASH"
+    payment_method: Literal["CASH", "CARD", "TRANSFER", "RECHARGE", "VOUCHER", "MIXED"] = "CASH"
     amount_tendered: Decimal = Field(ge=0)
     customer_name: str = "Público General"
     notes: str = ""
@@ -224,3 +224,13 @@ class ExpiryShrinkageCreateRequest(BaseModel):
     expiration_date: date | None = None
     unit_cost: Decimal | None = Field(default=None, ge=0)
     reason: str = Field(default="", max_length=160)
+
+
+class ShiftOpenRequest(BaseModel):
+    opening_cash: Decimal = Field(ge=0)
+    manager_username: str = Field(min_length=2, max_length=50)
+    manager_password: str = Field(min_length=3, max_length=128)
+
+
+class ShiftCloseRequest(BaseModel):
+    notes: str = Field(default="", max_length=300)
